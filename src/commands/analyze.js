@@ -9,6 +9,21 @@ function escapeRegexSegment(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function cleanRoute(value) {
+    return String(value || '').replace(/\/$/, '') || '/';
+}
+
+/**
+ * Picks the declared pages a `--page` URL targets. An exact route wins over
+ * wildcard routes, so `--page /blog/foo` doesn't also scan (and bill) a
+ * `/blog/[slug]` entry when `/blog/foo` is declared on its own.
+ */
+export function selectPages(pages, url) {
+    const target = cleanRoute(url).toLowerCase();
+    const exact = pages.filter((p) => cleanRoute(p.url).toLowerCase() === target);
+    return exact.length > 0 ? exact : pages.filter((p) => matchRoute(p.url, url));
+}
+
 export function matchRoute(pattern, url) {
     const cleanPattern = String(pattern || '').replace(/\/$/, '') || '/';
     const cleanUrl = String(url || '').replace(/\/$/, '') || '/';
@@ -84,7 +99,7 @@ export async function analyzeCommand(options = {}) {
     // Extract & filter pages
     let pagesList = getPages(data);
     if (options.page) {
-        pagesList = pagesList.filter((p) => matchRoute(p.url, options.page));
+        pagesList = selectPages(pagesList, options.page);
     }
 
     // Fallback when --page does not match any declared route or pages list is empty

@@ -43,7 +43,7 @@ await jest.unstable_mockModule('ora', () => {
 
 const { initCommand } = await import('../src/commands/init.js');
 const { syncCommand } = await import('../src/commands/sync.js');
-const { analyzeCommand, matchRoute } = await import('../src/commands/analyze.js');
+const { analyzeCommand, matchRoute, selectPages } = await import('../src/commands/analyze.js');
 const { statusCommand } = await import('../src/commands/status.js');
 const { validateCommand } = await import('../src/commands/validate.js');
 const { generateCommand } = await import('../src/commands/generate.js');
@@ -796,6 +796,16 @@ describe('analyze & sync & writeback', () => {
         expect(matchRoute('/vs/[competitor]', '/vs/asana')).toBe(true);
         expect(matchRoute('/vs/[competitor]', '/vs')).toBe(false);
         expect(matchRoute('/pricing', '/pricing/')).toBe(true);
+    });
+
+    test('selectPages prefers an exact route over a wildcard route', () => {
+        const pages = [
+            { id: 'blog-post', url: '/blog/best-trackers' },
+            { id: 'blog-slug', url: '/blog/[slug]' },
+        ];
+        expect(selectPages(pages, '/blog/best-trackers/').map((p) => p.id)).toEqual(['blog-post']);
+        expect(selectPages(pages, '/blog/other-post').map((p) => p.id)).toEqual(['blog-slug']);
+        expect(selectPages(pages, '/nope')).toEqual([]);
     });
 
     test('writePageAnalysis sanitizes page.id against path traversal', async () => {
