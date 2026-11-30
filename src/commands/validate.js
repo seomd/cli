@@ -4,8 +4,8 @@ import { validateSeoMd } from '../validators/seomd.js';
 
 export async function validateCommand(options = {}) {
     try {
-        const { format, data, body } = await parseSeoMd(process.cwd());
-        const { errors, warnings, specVersion } = validateSeoMd(data, { format, body });
+        const { format, doc, data, body } = await parseSeoMd(process.cwd());
+        const { errors, warnings, specVersion } = validateSeoMd(data, { format, body, doc });
         const failed = errors.length > 0 || (Boolean(options.strict) && warnings.length > 0);
 
         if (options.json) {

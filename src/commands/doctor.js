@@ -19,9 +19,9 @@ export async function doctorCommand(options = {}) {
 
     let parsedData = null;
     try {
-        const { format, data, body } = await parseSeoMd(cwd);
+        const { format, doc, data, body } = await parseSeoMd(cwd);
         parsedData = data;
-        const { errors, warnings } = validateSeoMd(data, { format, body });
+        const { errors, warnings } = validateSeoMd(data, { format, body, doc });
         report.seomd = {
             exists: true,
             format,

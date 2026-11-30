@@ -1,3 +1,4 @@
+import YAML from 'yaml';
 import { findPlaceholders } from '../utils/placeholders.js';
 import {
     VALID_SITE_TYPES,
@@ -7,10 +8,55 @@ import {
 } from '../utils/constants.js';
 
 /**
+ * Extracts all YAML comments from a parsed YAML.Document AST.
+ * Ignores `#` inside quoted strings or scalars.
+ *
+ * @param {YAML.Document | null | undefined} doc
+ * @returns {string[]}
+ */
+export function findYamlComments(doc) {
+    if (!doc) return [];
+    const found = [];
+    const pushComment = (c) => {
+        if (typeof c !== 'string') return;
+        for (const line of c.split(/\r?\n/)) {
+            const trimmed = line.trim();
+            if (trimmed) found.push(trimmed);
+        }
+    };
+
+    pushComment(doc.commentBefore);
+    pushComment(doc.comment);
+    YAML.visit(doc, (_key, node) => {
+        if (node && typeof node === 'object') {
+            pushComment(node.commentBefore);
+            pushComment(node.comment);
+        }
+    });
+    return found;
+}
+
+/**
+ * Extracts HTML comments (`<!-- ... -->`) from a Markdown body,
+ * ignoring fenced code blocks and inline code spans.
+ *
+ * @param {string} body
+ * @returns {string[]}
+ */
+export function findHtmlComments(body) {
+    if (!body || typeof body !== 'string') return [];
+    const stripped = body
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/`[^`\n]*`/g, '');
+    const matches = stripped.match(/<!--[\s\S]*?-->/g) || [];
+    return matches.map((m) => m.replace(/^<!--\s*|\s*-->$/g, '').trim());
+}
+
+/**
  * Validates a parsed SEO.md configuration object against spec v2.0 (or legacy v1.0).
  *
  * @param {any} data - Parsed YAML data (frontmatter in v2, full doc in v1)
- * @param {{ format?: 'v2'|'v1', body?: string }} [meta] - Optional parser metadata
+ * @param {{ format?: 'v2'|'v1', body?: string, doc?: YAML.Document }} [meta] - Optional parser metadata
  * @returns {{ errors: Array<{path: string, message: string}>, warnings: Array<{path: string, message: string}>, specVersion: string }}
  */
 export function validateSeoMd(data, meta = {}) {
@@ -28,7 +74,7 @@ export function validateSeoMd(data, meta = {}) {
         Array.isArray(data.pages);
 
     if (isV2) {
-        validateV2(data, meta.body || '', errors, warnings);
+        validateV2(data, meta.body || '', errors, warnings, meta);
         return { errors, warnings, specVersion: String(data.spec || '2.0.0') };
     }
 
@@ -100,7 +146,25 @@ function validateCanonical(canonical, errors) {
     }
 }
 
-function validateV2(data, body, errors, warnings) {
+function validateV2(data, body, errors, warnings, meta = {}) {
+    // 0. Disallow comments in SEO.md — it is served publicly (e.g. /SEO.md, /llms.txt)
+    const yamlComments = findYamlComments(meta.doc);
+    if (yamlComments.length > 0) {
+        const preview = yamlComments[0].length > 60 ? `${yamlComments[0].slice(0, 57)}...` : yamlComments[0];
+        errors.push({
+            path: 'frontmatter',
+            message: `YAML comments are not allowed in SEO.md frontmatter because SEO.md is published publicly (found ${yamlComments.length}, e.g. "# ${preview}"). Remove all '#' comments.`,
+        });
+    }
+
+    const htmlComments = findHtmlComments(body);
+    if (htmlComments.length > 0) {
+        errors.push({
+            path: 'body',
+            message: `HTML comments (<!-- ... -->) are not allowed in SEO.md because SEO.md is published publicly (found ${htmlComments.length}). Remove them.`,
+        });
+    }
+
     if (!data.spec) {
         warnings.push({ path: 'spec', message: "Missing 'spec' version field in frontmatter (recommended: '2.0.0')" });
     }

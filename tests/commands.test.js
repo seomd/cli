@@ -818,4 +818,53 @@ describe('analyze & sync & writeback', () => {
         expect(statusYaml).toContain('overall_gap_score: 42');
         expect(statusYaml).toContain('source: foxcite');
     });
+
+    test('validate fails when SEO.md frontmatter contains a YAML comment', async () => {
+        const current = await fs.readFile(path.join(cwd, 'SEO.md'), 'utf8');
+        const withComment = current.replace(
+            'claims:',
+            '# Internal note that should never leak\nclaims:'
+        );
+        await fs.writeFile(path.join(cwd, 'SEO.md'), withComment, 'utf8');
+
+        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        await validateCommand({ json: true });
+        const output = JSON.parse(logSpy.mock.calls[0][0]);
+        logSpy.mockRestore();
+
+        expect(output.valid).toBe(false);
+        expect(process.exitCode).toBe(1);
+        expect(output.errors.some((e) => e.path === 'frontmatter' && /YAML comments/i.test(e.message))).toBe(true);
+    });
+
+    test('validate fails when SEO.md body contains an HTML comment', async () => {
+        const current = await fs.readFile(path.join(cwd, 'SEO.md'), 'utf8');
+        await fs.writeFile(path.join(cwd, 'SEO.md'), `${current}\n<!-- internal todo -->\n`, 'utf8');
+
+        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        await validateCommand({ json: true });
+        const output = JSON.parse(logSpy.mock.calls[0][0]);
+        logSpy.mockRestore();
+
+        expect(output.valid).toBe(false);
+        expect(process.exitCode).toBe(1);
+        expect(output.errors.some((e) => e.path === 'body' && /HTML comments/i.test(e.message))).toBe(true);
+    });
+
+    test('validate allows # inside quoted YAML strings and Markdown headings', async () => {
+        const current = await fs.readFile(path.join(cwd, 'SEO.md'), 'utf8');
+        const withHashString = current.replace(
+            'brand: Example Brand',
+            'brand: "#1 Example Brand"'
+        );
+        await fs.writeFile(path.join(cwd, 'SEO.md'), withHashString, 'utf8');
+
+        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        await validateCommand({ json: true });
+        const output = JSON.parse(logSpy.mock.calls[0][0]);
+        logSpy.mockRestore();
+
+        expect(output.valid).toBe(true);
+        expect(process.exitCode).toBe(0);
+    });
 });

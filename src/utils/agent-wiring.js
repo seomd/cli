@@ -11,6 +11,7 @@ Before creating or editing public-facing pages, landing pages, metadata, JSON-LD
 1. Read \`SEO.md\` at the repository root for canonical product facts, target buyer prompts, page rules, and forbidden claims.
 2. Check \`.seo/pages/<page-id>.md\` and \`.seo/REVERSE.md\` (if present) for page-specific citation gaps and playbooks.
 3. Run \`npx seomd-cli validate\` (and \`npx seomd-cli check\` against built output or localhost) to verify SEO/AEO compliance.
+4. Never put YAML (\`#\`) or HTML (\`<!-- -->\`) comments in \`SEO.md\` — it is served publicly and comments leak to production.
 ${MARKER_END}`;
 
 const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'];
